@@ -1,0 +1,28 @@
+{
+  "name": "chain-payment-tracker",
+  "version": "0.0.1",
+  "description": "Wallet-side library that watches on-chain payment TXs in real-time via raw JSON-RPC. Solves the 'I paid the dashboard, it said executed, but nothing happened' UX gap. Built for crypto-payment-to-credits / fiat-to-token conversion flows where the user needs to know what the payment is doing.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node test/test_payment_tracker.js",
+    "example:bsc": "node examples/track-bsc-payment.js",
+    "example:dashboard": "echo 'open examples/integrate-with-dashboard.html in a browser'"
+  },
+  "license": "MIT",
+  "author": "Elyan Labs",
+  "keywords": [
+    "ethereum",
+    "bsc",
+    "evm",
+    "payment-tracking",
+    "ux",
+    "elyan-labs",
+    "chaingpt"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elyanlabs/chain-payment-tracker.git"
+  },
+  "dependencies": {}
+}

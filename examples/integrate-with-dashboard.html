@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Chain Payment Tracker — dashboard integration example</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #222; }
+    h1 { font-size: 18px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin: 12px 0; }
+    .state { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+    .state-submitted   { background: #e8e8e8; color: #555; }
+    .state-in_mempool  { background: #fff3cd; color: #856404; }
+    .state-mined       { background: #cce5ff; color: #004085; }
+    .state-confirming  { background: #d4edda; color: #155724; }
+    .state-confirmed   { background: #28a745; color: white; }
+    .state-reverted    { background: #dc3545; color: white; }
+    .state-timeout     { background: #6c757d; color: white; }
+    .progress { background: #f0f0f0; border-radius: 4px; overflow: hidden; height: 18px; margin: 8px 0; }
+    .progress-bar { background: linear-gradient(90deg, #28a745, #20c997); height: 100%; transition: width 0.3s; }
+    .small { font-size: 12px; color: #666; }
+    code { background: #f5f5f5; padding: 2px 6px; border-radius: 3px; font-size: 11px; }
+    button { padding: 8px 14px; font-size: 14px; border: none; background: #007bff; color: white; border-radius: 4px; cursor: pointer; }
+    .warning { color: #856404; font-size: 12px; margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Chain Payment Tracker — dashboard integration example</h1>
+  <p class="small">Demonstrates how a payment flow UI would integrate the tracker library to give the user live status updates during an on-chain payment, instead of "transaction completed" → silence.</p>
+
+  <div class="card">
+    <label>Transaction hash:</label><br/>
+    <input type="text" id="txInput" style="width: 100%; padding: 6px; font-family: monospace; font-size: 12px;" value="0x059d76593fdd4ceca866ee1f14efc159b0d5bcc3644c17337a623dd7f0e17d7e" />
+    <br/><br/>
+    <button id="trackBtn">Track payment</button>
+  </div>
+
+  <div id="statusCard" class="card" style="display:none;">
+    <div>Status: <span id="state" class="state"></span></div>
+    <div class="progress" id="progressContainer" style="display:none;"><div class="progress-bar" id="progressBar" style="width: 0%"></div></div>
+    <div id="confLine" class="small"></div>
+    <div id="blockLine" class="small"></div>
+    <div id="destLine" class="small"></div>
+    <div id="warningLine" class="warning"></div>
+  </div>
+
+  <div class="card">
+    <strong>How this would replace bad payment UX:</strong>
+    <p class="small">
+      ChainGPT's dashboard says "transaction executed" then goes silent. With this library,
+      the dashboard would show a live confirmation counter, destination verification, and
+      tell the user "credits will land in N seconds." User never wonders if their money
+      vaporized.
+    </p>
+  </div>
+
+  <script type="module">
+    // In a real integration, you'd import from npm:
+    //   import { PaymentTracker, RpcClient } from 'chain-payment-tracker';
+    // For this example, we inline a minimal browser-compatible version.
+
+    const BSC_RPCS = ['https://bsc-dataseed.binance.org', 'https://bsc.publicnode.com'];
+
+    async function rpcCall(method, params = []) {
+      for (const url of BSC_RPCS) {
+        try {
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+          });
+          const j = await r.json();
+          if (j.result !== undefined) return j.result;
+        } catch (_) { continue; }
+      }
+      throw new Error('All RPCs failed');
+    }
+
+    function setState(state) {
+      const el = document.getElementById('state');
+      el.textContent = state.replace(/_/g, ' ');
+      el.className = 'state state-' + state;
+    }
+
+    async function track(txHash) {
+      const card = document.getElementById('statusCard');
+      const progress = document.getElementById('progressContainer');
+      const bar = document.getElementById('progressBar');
+      const confLine = document.getElementById('confLine');
+      const blockLine = document.getElementById('blockLine');
+      const destLine = document.getElementById('destLine');
+      const warningLine = document.getElementById('warningLine');
+
+      card.style.display = 'block';
+      setState('submitted');
+      confLine.textContent = '';
+      blockLine.textContent = '';
+      destLine.textContent = '';
+      warningLine.textContent = '';
+      progress.style.display = 'none';
+
+      const FINALITY = 12;
+      let lastConf = -1;
+
+      while (true) {
+        try {
+          const receipt = await rpcCall('eth_getTransactionReceipt', [txHash]);
+
+          if (!receipt) {
+            const tx = await rpcCall('eth_getTransactionByHash', [txHash]);
+            if (tx) setState('in_mempool');
+            await new Promise((r) => setTimeout(r, 2000));
+            continue;
+          }
+
+          const blockNumber = parseInt(receipt.blockNumber, 16);
+          const status = receipt.status;
+          const dest = receipt.to;
+
+          if (status === '0x0') {
+            setState('reverted');
+            blockLine.textContent = `Block #${blockNumber}`;
+            return;
+          }
+
+          const currentBlock = parseInt(await rpcCall('eth_blockNumber', []), 16);
+          const confs = currentBlock - blockNumber + 1;
+
+          blockLine.innerHTML = `Block: <code>#${blockNumber}</code> (current: <code>#${currentBlock}</code>)`;
+          destLine.innerHTML = `Destination: <code>${dest}</code>`;
+
+          if (confs >= FINALITY) {
+            setState('confirmed');
+            progress.style.display = 'block';
+            bar.style.width = '100%';
+            confLine.textContent = `${confs} confirmations — finality reached`;
+            warningLine.textContent = 'In a real flow, dashboard would now say: "Credits will land in 30-60 seconds."';
+            return;
+          }
+
+          if (confs === 1) setState('mined');
+          else setState('confirming');
+
+          if (confs !== lastConf) {
+            lastConf = confs;
+            const pct = Math.min(100, (confs / FINALITY) * 100);
+            progress.style.display = 'block';
+            bar.style.width = pct + '%';
+            const remaining = (FINALITY - confs) * 3;
+            confLine.textContent = `${confs}/${FINALITY} confirmations · ~${remaining}s to finality`;
+          }
+        } catch (e) {
+          warningLine.textContent = `RPC warning: ${e.message}`;
+        }
+
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+
+    document.getElementById('trackBtn').addEventListener('click', () => {
+      const tx = document.getElementById('txInput').value.trim();
+      if (!tx.startsWith('0x') || tx.length !== 66) {
+        alert('Invalid TX hash (must be 0x + 64 hex chars)');
+        return;
+      }
+      track(tx).catch((e) => alert('Tracking failed: ' + e.message));
+    });
+  </script>
+</body>
+</html>
