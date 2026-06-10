@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Tests against live BSC using Scott's actual May 9 2026 ChainGPT payment TX.
 // This is intentional — using a real already-confirmed TX makes the test
 // deterministic AND demonstrates the lib works against real-world data.

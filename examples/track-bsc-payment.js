@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Example: track Scott's actual May 9 2026 ChainGPT BNB payment in real time.
 //
 // This is a real failed-UX case. The user paid ~$14 BNB across 3 TXs to

@@ -1,3 +1,5 @@
+[![BCOS Certified](https://img.shields.io/badge/BCOS-Certified-brightgreen?style=flat)](BCOS.md)
+
 # Chain Payment Tracker
 
 Wallet-side library that watches on-chain payment transactions in real-time via raw JSON-RPC.

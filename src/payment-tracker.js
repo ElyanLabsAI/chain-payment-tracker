@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // PaymentTracker — watches an EVM transaction by hash and emits status events
 // the UI can subscribe to. Solves the "I paid the dashboard, no idea what's
 // happening" UX gap.

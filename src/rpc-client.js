@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 // Raw JSON-RPC client for EVM chains. Zero deps — uses fetch built into modern
 // Node and browsers. Falls back through multiple public RPC endpoints on
 // failure for resilience.
